@@ -1,0 +1,7 @@
+POST http://localhost:8080/medien
+Content-Type: application/json
+
+{
+  "titel": "Harry Potter",
+  "jahr": 2001
+}
