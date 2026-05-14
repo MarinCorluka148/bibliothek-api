@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Bibliothekssystem</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 40px;
+        }
+
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            max-width: 900px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        input, select {
+            padding: 10px;
+            margin-right: 10px;
+            width: 200px;
+        }
+
+        button {
+            padding: 10px 15px;
+            margin: 5px;
+            cursor: pointer;
+        }
+
+        li {
+            margin-bottom: 15px;
+        }
+
+        .status {
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .ausgeliehen {
+            color: red;
+        }
+
+        .verfuegbar {
+            color: green;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>Bibliothekssystem</h1>
+
+    <h2>Medium hinzufügen / bearbeiten</h2>
+
+    <input id="titelInput" placeholder="Titel">
+    <input id="jahrInput" type="number" placeholder="Jahr">
+
+    <select id="typInput">
+        <option value="Buch">Buch</option>
+        <option value="Film">Film</option>
+        <option value="Spiel">Spiel</option>
+    </select>
+
+    <button onclick="mediumHinzufuegen()">Hinzufügen</button>
+    <button onclick="mediumBearbeitungSpeichern()">Änderung speichern</button>
+
+    <hr>
+
+    <h2>Medium suchen</h2>
+
+    <input id="suchInput" placeholder="Titel suchen">
+
+    <button onclick="medienSuchen()">Suchen</button>
+    <button onclick="medienLaden()">Alle anzeigen</button>
+
+    <hr>
+
+    <h2>Medien</h2>
+    <p id="statistik"></p>
+
+    <button onclick="medienLaden()">Alle</button>
+    <button onclick="nurVerfuegbareAnzeigen()">Verfügbar</button>
+    <button onclick="nurAusgelieheneAnzeigen()">Ausgeliehen</button>
+
+    <ul id="medienListe"></ul>
+
+</div>
+
+<script>
+
+    let alterTitel = "";
+
+    function medienAnzeigen(medien) {
+
+        const liste = document.getElementById("medienListe");
+        liste.innerHTML = "";
+
+        const ausgeliehen =
+        medien.filter(medium => medium.ausgeliehen).length;
+
+        const verfuegbar =
+        medien.length - ausgeliehen;
+
+        document.getElementById("statistik").textContent =
+        "Medien gesamt: " + medien.length +
+        " | Verfügbar: " + verfuegbar +
+        " | Ausgeliehen: " + ausgeliehen;
+
+        medien.forEach(medium => {
+
+            const eintrag = document.createElement("li");
+
+            eintrag.textContent =
+                medium.titel + " (" + medium.jahr + ") - " + medium.typ;
+
+            const status = document.createElement("span");
+            status.className = "status";
+
+            if (medium.ausgeliehen) {
+                status.textContent = " Ausgeliehen";
+                status.classList.add("ausgeliehen");
+            } else {
+                status.textContent = " Verfügbar";
+                status.classList.add("verfuegbar");
+            }
+
+            eintrag.appendChild(status);
+
+            const loeschButton = document.createElement("button");
+            loeschButton.textContent = "Löschen";
+            loeschButton.onclick = function () {
+                mediumLoeschen(medium.titel);
+            };
+            eintrag.appendChild(loeschButton);
+
+            const statusButton = document.createElement("button");
+
+            if (medium.ausgeliehen) {
+                statusButton.textContent = "Zurückgeben";
+                statusButton.onclick = function () {
+                    mediumZurueckgeben(medium.titel);
+                };
+            } else {
+                statusButton.textContent = "Ausleihen";
+                statusButton.onclick = function () {
+                    mediumAusleihen(medium.titel);
+                };
+            }
+
+            eintrag.appendChild(statusButton);
+
+            const bearbeitenButton = document.createElement("button");
+            bearbeitenButton.textContent = "Bearbeiten";
+            bearbeitenButton.onclick = function () {
+                mediumBearbeiten(medium);
+            };
+
+            eintrag.appendChild(bearbeitenButton);
+
+            liste.appendChild(eintrag);
+        });
+    }
+
+    let alleMedien = [];
+    function medienLaden() {
+
+    fetch("/medien")
+        .then(response => response.json())
+        .then(medien => {
+            alleMedien = medien;
+            medienAnzeigen(medien);
+        });
+}
+
+    function nurVerfuegbareAnzeigen() {
+
+    const verfuegbareMedien =
+        alleMedien.filter(medium => !medium.ausgeliehen);
+
+    medienAnzeigen(verfuegbareMedien);
+}
+
+function nurAusgelieheneAnzeigen() {
+
+    const ausgelieheneMedien =
+        alleMedien.filter(medium => medium.ausgeliehen);
+
+    medienAnzeigen(ausgelieheneMedien);
+}
+
+    function medienSuchen() {
+
+        const suchTitel =
+            document.getElementById("suchInput").value;
+
+        fetch("/medien/suche/" + suchTitel)
+            .then(response => response.json())
+            .then(medien => {
+                medienAnzeigen(medien);
+            });
+    }
+
+    function mediumHinzufuegen() {
+
+        const titel =
+            document.getElementById("titelInput").value;
+
+        const jahr =
+            document.getElementById("jahrInput").value;
+
+        fetch("/medien", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                titel: titel,
+                jahr: Number(jahr),
+                typ: document.getElementById("typInput").value
+            })
+        })
+            .then(response => response.json())
+            .then(() => {
+                felderLeeren();
+                medienLaden();
+            });
+    }
+
+    function mediumBearbeiten(medium) {
+
+        alterTitel = medium.titel;
+
+        document.getElementById("titelInput").value = medium.titel;
+        document.getElementById("jahrInput").value = medium.jahr;
+        document.getElementById("typInput").value = medium.typ;
+    }
+
+    function mediumBearbeitungSpeichern() {
+
+        const titel =
+            document.getElementById("titelInput").value;
+
+        const jahr =
+            document.getElementById("jahrInput").value;
+
+        fetch("/medien/" + alterTitel, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                titel: titel,
+                jahr: Number(jahr),
+                typ: document.getElementById("typInput").value
+            })
+        })
+            .then(() => {
+                felderLeeren();
+                medienLaden();
+            });
+    }
+
+    function mediumLoeschen(titel) {
+
+        fetch("/medien/" + titel, {
+            method: "DELETE"
+        })
+            .then(() => {
+                medienLaden();
+            });
+    }
+
+    function mediumAusleihen(titel) {
+
+        fetch("/medien/" + titel + "/ausleihen", {
+            method: "PUT"
+        })
+            .then(() => {
+                medienLaden();
+            });
+    }
+
+    function mediumZurueckgeben(titel) {
+
+        fetch("/medien/" + titel + "/zurueckgeben", {
+            method: "PUT"
+        })
+            .then(() => {
+                medienLaden();
+            });
+    }
+
+    function felderLeeren() {
+        document.getElementById("titelInput").value = "";
+        document.getElementById("jahrInput").value = "";
+        document.getElementById("typInput").value = "Buch";
+        alterTitel = "";
+    }
+
+    medienLaden();
+
+</script>
+
+</body>
+</html>

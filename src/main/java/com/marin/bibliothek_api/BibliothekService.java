@@ -35,4 +35,20 @@ public class BibliothekService {
     public boolean mediumAktualisieren(String titel, Medium neuesMedium) {
         return datenbankService.mediumAktualisieren(titel, neuesMedium);
     }
+
+    public boolean ausgeliehenStatusAendern(
+            String titel,
+            boolean ausgeliehen
+    ) {
+
+        return datenbankService
+                .ausgeliehenStatusAendern(
+                        titel,
+                        ausgeliehen
+                );
+    }
+
+    public ArrayList<Medium> medienSuchen(String titel) {
+        return datenbankService.medienSuchen(titel);
+    }
 }

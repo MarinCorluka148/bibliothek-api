@@ -50,4 +50,48 @@ public class MedienController {
             return "Kein Medium gefunden mit Titel: " + titel;
         }
     }
+
+    @PutMapping("/medien/{titel}/ausleihen")
+    public String mediumAusleihen(
+            @PathVariable String titel
+    ) {
+
+        boolean erfolgreich =
+                bibliothekService
+                        .ausgeliehenStatusAendern(
+                                titel,
+                                true
+                        );
+
+        if (erfolgreich) {
+            return "Medium ausgeliehen: " + titel;
+        }
+
+        return "Medium nicht gefunden.";
+    }
+
+    @PutMapping("/medien/{titel}/zurueckgeben")
+    public String mediumZurueckgeben(
+            @PathVariable String titel
+    ) {
+
+        boolean erfolgreich =
+                bibliothekService
+                        .ausgeliehenStatusAendern(
+                                titel,
+                                false
+                        );
+
+        if (erfolgreich) {
+            return "Medium zurueckgegeben: " + titel;
+        }
+
+        return "Medium nicht gefunden.";
+    }
+
+    @GetMapping("/medien/suche/{titel}")
+    public ArrayList<Medium> medienSuchen(@PathVariable String titel) {
+        return bibliothekService.medienSuchen(titel);
+    }
+
 }
